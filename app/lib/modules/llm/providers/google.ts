@@ -18,7 +18,7 @@ export default class GoogleProvider extends BaseProvider {
      * Gemini 1.5 Pro: 2M context, 8K output limit (verified from API docs)
      */
     {
-      name: 'gemini-1.5-pro',
+      name: 'gemini-1.5-pro-latest',
       label: 'Gemini 1.5 Pro',
       provider: 'Google',
       maxTokenAllowed: 2000000,
@@ -27,8 +27,17 @@ export default class GoogleProvider extends BaseProvider {
 
     // Gemini 1.5 Flash: 1M context, 8K output limit, fast and cost-effective
     {
-      name: 'gemini-1.5-flash',
+      name: 'gemini-1.5-flash-latest',
       label: 'Gemini 1.5 Flash',
+      provider: 'Google',
+      maxTokenAllowed: 1000000,
+      maxCompletionTokens: 8192,
+    },
+    
+    // Gemini 2.0 Flash (Experimental): Latest model with enhanced capabilities
+    {
+      name: 'gemini-2.0-flash-exp',
+      label: 'Gemini 2.0 Flash (Experimental)',
       provider: 'Google',
       maxTokenAllowed: 1000000,
       maxCompletionTokens: 8192,
