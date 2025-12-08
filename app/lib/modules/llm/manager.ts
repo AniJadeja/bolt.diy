@@ -66,6 +66,33 @@ export class LLMManager {
     return this._providers.get(name);
   }
 
+  /**
+   * Check if a provider has a valid API key configured
+   */
+  hasApiKey(provider: BaseProvider): boolean {
+    const apiTokenKey = provider.config.apiTokenKey;
+
+    if (!apiTokenKey) {
+      return false;
+    }
+
+    const apiKey = this._env[apiTokenKey];
+
+    return !!apiKey && apiKey.trim().length > 0;
+  }
+
+  /**
+   * Get all providers that have valid API keys configured
+   * Note: This only works reliably in server-side code where env vars are available
+   */
+  getProvidersWithApiKeys(): BaseProvider[] {
+    return Array.from(this._providers.values()).filter((provider) => this.hasApiKey(provider));
+  }
+
+  /**
+   * Get all registered providers
+   * Use getProvidersWithApiKeys() for runtime filtering based on API keys
+   */
   getAllProviders(): BaseProvider[] {
     return Array.from(this._providers.values());
   }
@@ -198,6 +225,21 @@ export class LLMManager {
   }
 
   getDefaultProvider(): BaseProvider {
+    // Prefer Google as default provider
+    const googleProvider = this._providers.get('Google');
+
+    if (googleProvider && this.hasApiKey(googleProvider)) {
+      return googleProvider;
+    }
+
+    // Fallback to first provider with valid API key
+    const providersWithKeys = this.getProvidersWithApiKeys();
+
+    if (providersWithKeys.length > 0) {
+      return providersWithKeys[0];
+    }
+
+    // Last resort: return first registered provider
     const firstProvider = this._providers.values().next().value;
 
     if (!firstProvider) {

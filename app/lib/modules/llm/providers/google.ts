@@ -4,6 +4,38 @@ import type { IProviderSetting } from '~/types/model';
 import type { LanguageModelV1 } from 'ai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 
+
+
+
+/**
+ * Supported Gemini models - add or remove models here to update the provider
+ * Labels are auto-generated from model names (e.g., "gemini-2.5-flash" → "Gemini 2.5 Flash")
+ */
+const supportedGeminiModels = [
+  'gemini-3.0-pro-preview',
+  'gemini-2.5-flash',
+  'gemini-2.5-pro',
+];
+
+/**
+ * Convert model name to human-readable label
+ * e.g., "gemini-2.5-flash" → "Gemini 2.5 Flash"
+ */
+function modelNameToLabel(modelName: string): string {
+  return modelName
+    .split('-')
+    .map((word) => {
+      // Keep version numbers as-is (e.g., "2.5", "3.0")
+      if (/^\d/.test(word)) {
+        return word;
+      }
+
+      // Capitalize first letter of each word
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(' ');
+}
+
 export default class GoogleProvider extends BaseProvider {
   name = 'Google';
   getApiKeyLink = 'https://aistudio.google.com/app/apikey';
@@ -12,37 +44,14 @@ export default class GoogleProvider extends BaseProvider {
     apiTokenKey: 'GOOGLE_GENERATIVE_AI_API_KEY',
   };
 
-  staticModels: ModelInfo[] = [
-    /*
-     * Essential fallback models - only the most reliable/stable ones
-     * Gemini 1.5 Pro: 2M context, 8K output limit (verified from API docs)
-     */
-    {
-      name: 'gemini-1.5-pro-latest',
-      label: 'Gemini 1.5 Pro',
-      provider: 'Google',
-      maxTokenAllowed: 2000000,
-      maxCompletionTokens: 8192,
-    },
-
-    // Gemini 1.5 Flash: 1M context, 8K output limit, fast and cost-effective
-    {
-      name: 'gemini-1.5-flash-latest',
-      label: 'Gemini 1.5 Flash',
-      provider: 'Google',
-      maxTokenAllowed: 1000000,
-      maxCompletionTokens: 8192,
-    },
-    
-    // Gemini 2.0 Flash (Experimental): Latest model with enhanced capabilities
-    {
-      name: 'gemini-2.0-flash-exp',
-      label: 'Gemini 2.0 Flash (Experimental)',
-      provider: 'Google',
-      maxTokenAllowed: 1000000,
-      maxCompletionTokens: 8192,
-    },
-  ];
+  // Dynamically generated from supportedGeminiModels array
+  staticModels: ModelInfo[] = supportedGeminiModels.map((modelName) => ({
+    name: modelName,
+    label: modelNameToLabel(modelName),
+    provider: 'Google',
+    maxTokenAllowed: 1048576, // 1M tokens (1,048,576) - standard for all current Gemini models
+    maxCompletionTokens: 65536, // 64K output tokens - based on latest Gemini API specs
+  }));
 
   async getDynamicModels(
     apiKeys?: Record<string, string>,

@@ -86,13 +86,13 @@ const fetchConfiguredProviders = async (): Promise<ConfiguredProvider[]> => {
 const getInitialProviderSettings = (): ProviderSetting => {
   const initialSettings: ProviderSetting = {};
 
-  // Start with default settings
+  // Start with all providers disabled by default
+  // autoEnableConfiguredProviders will enable ones with API keys
   PROVIDER_LIST.forEach((provider) => {
     initialSettings[provider.name] = {
       ...provider,
       settings: {
-        // Local providers should be disabled by default
-        enabled: !LOCAL_PROVIDERS.includes(provider.name),
+        enabled: false,
       },
     };
   });
@@ -137,7 +137,8 @@ const autoEnableConfiguredProviders = async () => {
     let hasChanges = false;
 
     configuredProviders.forEach(({ name, isConfigured, configMethod }) => {
-      if (isConfigured && configMethod === 'environment' && LOCAL_PROVIDERS.includes(name)) {
+      // Enable any provider that has API key configured via environment
+      if (isConfigured && configMethod === 'environment') {
         const currentProvider = currentSettings[name];
 
         if (currentProvider) {

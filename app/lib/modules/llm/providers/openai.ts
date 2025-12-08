@@ -4,6 +4,36 @@ import type { IProviderSetting } from '~/types/model';
 import type { LanguageModelV1 } from 'ai';
 import { createOpenAI } from '@ai-sdk/openai';
 
+/**
+ * Supported OpenAI models - add or remove models here to update the provider
+ * Labels are auto-generated from model names
+ */
+const supportedOpenAIModels = ['gpt-4.1', 'gpt-4.1-mini', 'gpt-4.1-nano', 'o3', 'o4-mini'];
+
+/**
+ * Convert model name to human-readable label
+ * e.g., "gpt-4.1-mini" → "GPT 4.1 Mini"
+ */
+function modelNameToLabel(modelName: string): string {
+  return modelName
+    .split('-')
+    .map((word) => {
+      // Keep version numbers as-is (e.g., "4.1", "4o")
+      if (/^\d/.test(word) || /^\d/.test(word.charAt(0))) {
+        return word;
+      }
+
+      // GPT should be uppercase
+      if (word.toLowerCase() === 'gpt') {
+        return 'GPT';
+      }
+
+      // Capitalize first letter of each word
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(' ');
+}
+
 export default class OpenAIProvider extends BaseProvider {
   name = 'OpenAI';
   getApiKeyLink = 'https://platform.openai.com/api-keys';
@@ -12,43 +42,14 @@ export default class OpenAIProvider extends BaseProvider {
     apiTokenKey: 'OPENAI_API_KEY',
   };
 
-  staticModels: ModelInfo[] = [
-    /*
-     * Essential fallback models - only the most stable/reliable ones
-     * GPT-4o: 128k context, 4k standard output (64k with long output mode)
-     */
-    { name: 'gpt-4o', label: 'GPT-4o', provider: 'OpenAI', maxTokenAllowed: 128000, maxCompletionTokens: 4096 },
-
-    // GPT-4o Mini: 128k context, cost-effective alternative
-    {
-      name: 'gpt-4o-mini',
-      label: 'GPT-4o Mini',
-      provider: 'OpenAI',
-      maxTokenAllowed: 128000,
-      maxCompletionTokens: 4096,
-    },
-
-    // GPT-3.5-turbo: 16k context, fast and cost-effective
-    {
-      name: 'gpt-3.5-turbo',
-      label: 'GPT-3.5 Turbo',
-      provider: 'OpenAI',
-      maxTokenAllowed: 16000,
-      maxCompletionTokens: 4096,
-    },
-
-    // o1-preview: 128k context, 32k output limit (reasoning model)
-    {
-      name: 'o1-preview',
-      label: 'o1-preview',
-      provider: 'OpenAI',
-      maxTokenAllowed: 128000,
-      maxCompletionTokens: 32000,
-    },
-
-    // o1-mini: 128k context, 65k output limit (reasoning model)
-    { name: 'o1-mini', label: 'o1-mini', provider: 'OpenAI', maxTokenAllowed: 128000, maxCompletionTokens: 65000 },
-  ];
+  // Dynamically generated from supportedOpenAIModels array
+  staticModels: ModelInfo[] = supportedOpenAIModels.map((modelName) => ({
+    name: modelName,
+    label: modelNameToLabel(modelName),
+    provider: 'OpenAI',
+    maxTokenAllowed: 128000, // 128K context - standard for GPT-4 class models
+    maxCompletionTokens: 32768, // 32K output tokens - standard limit
+  }));
 
   async getDynamicModels(
     apiKeys?: Record<string, string>,
@@ -131,7 +132,7 @@ export default class OpenAIProvider extends BaseProvider {
 
   getModelInstance(options: {
     model: string;
-    serverEnv: Env;
+    serverEnv: Record<string, string>;
     apiKeys?: Record<string, string>;
     providerSettings?: Record<string, IProviderSetting>;
   }): LanguageModelV1 {

@@ -23,6 +23,8 @@ RUN pnpm fetch
 
 # Copy source and build
 COPY . .
+# Configure git safe directory to avoid ownership issues in bind mounts
+RUN git config --global --add safe.directory /app
 # install with dev deps (needed to build)
 RUN pnpm install --offline --frozen-lockfile
 
@@ -30,8 +32,6 @@ RUN pnpm install --offline --frozen-lockfile
 RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm run build
 
 # ---- production stage ----
-# NOTE: We skip prod-deps stage because wrangler is needed at runtime
-# and it's a devDependency that gets pruned
 FROM build AS bolt-ai-production
 WORKDIR /app
 
@@ -44,8 +44,7 @@ ARG VITE_LOG_LEVEL=debug
 ARG DEFAULT_NUM_CTX
 
 # Set non-sensitive environment variables
-ENV WRANGLER_SEND_METRICS=false \
-    VITE_LOG_LEVEL=${VITE_LOG_LEVEL} \
+ENV VITE_LOG_LEVEL=${VITE_LOG_LEVEL} \
     DEFAULT_NUM_CTX=${DEFAULT_NUM_CTX} \
     RUNNING_IN_DOCKER=true \
     NODE_TLS_REJECT_UNAUTHORIZED=1 \
@@ -62,24 +61,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/* \
   && update-ca-certificates
 
-# bindings.sh is already in /app from COPY . . in build stage
-# Make bindings script executable
-
-# Pre-configure wrangler to disable metrics
-RUN mkdir -p /root/.config/.wrangler && \
-    echo '{"enabled":false}' > /root/.config/.wrangler/metrics.json
-
-# Make bindings script executable
-RUN chmod +x /app/bindings.sh
-
 EXPOSE 5173
 
 # Healthcheck for deployment platforms
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=5 \
   CMD curl -fsS http://localhost:5173/ || exit 1
 
-# Start using dockerstart script with Wrangler
-CMD ["pnpm", "run", "dockerstart"]
+# Start using npm run start (remix-serve)
+CMD ["pnpm", "run", "start"]
 
 
 # ---- development stage ----
@@ -97,5 +86,13 @@ ENV VITE_LOG_LEVEL=${VITE_LOG_LEVEL} \
 # Note: API keys should be provided at runtime via docker run -e or docker-compose
 # Example: docker run -e OPENAI_API_KEY=your_key_here ...
 
+# Install inotify-tools for file watching in development
+RUN apt-get update && apt-get install -y --no-install-recommends inotify-tools \
+  && rm -rf /var/lib/apt/lists/*
+
 RUN mkdir -p /app/run
+
+# Create a marker in node_modules so volume mount preserves it
+RUN touch /app/node_modules/.keep
+
 CMD ["pnpm", "run", "dev", "--host"]

@@ -4,6 +4,38 @@ import type { LanguageModelV1 } from 'ai';
 import type { IProviderSetting } from '~/types/model';
 import { createAnthropic } from '@ai-sdk/anthropic';
 
+/**
+ * Supported Claude models - add or remove models here to update the provider
+ * Labels are auto-generated from model names
+ */
+const supportedClaudeModels = [
+  'claude-sonnet-4-20250514',
+  'claude-opus-4-20250514',
+  'claude-3-7-sonnet-20250219',
+];
+
+/**
+ * Convert model name to human-readable label
+ * e.g., "claude-sonnet-4-20250514" → "Claude Sonnet 4"
+ */
+function modelNameToLabel(modelName: string): string {
+  // Remove the date suffix (e.g., -20250514)
+  const withoutDate = modelName.replace(/-\d{8}$/, '');
+
+  return withoutDate
+    .split('-')
+    .map((word) => {
+      // Keep version numbers as-is
+      if (/^\d/.test(word)) {
+        return word;
+      }
+
+      // Capitalize first letter of each word
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(' ');
+}
+
 export default class AnthropicProvider extends BaseProvider {
   name = 'Anthropic';
   getApiKeyLink = 'https://console.anthropic.com/settings/keys';
@@ -12,37 +44,14 @@ export default class AnthropicProvider extends BaseProvider {
     apiTokenKey: 'ANTHROPIC_API_KEY',
   };
 
-  staticModels: ModelInfo[] = [
-    /*
-     * Essential fallback models - only the most stable/reliable ones
-     * Claude 3.5 Sonnet: 200k context, excellent for complex reasoning and coding
-     */
-    {
-      name: 'claude-3-5-sonnet-20241022',
-      label: 'Claude 3.5 Sonnet',
-      provider: 'Anthropic',
-      maxTokenAllowed: 200000,
-      maxCompletionTokens: 128000,
-    },
-
-    // Claude 3 Haiku: 200k context, fastest and most cost-effective
-    {
-      name: 'claude-3-haiku-20240307',
-      label: 'Claude 3 Haiku',
-      provider: 'Anthropic',
-      maxTokenAllowed: 200000,
-      maxCompletionTokens: 128000,
-    },
-
-    // Claude Opus 4: 200k context, 32k output limit (latest flagship model)
-    {
-      name: 'claude-opus-4-20250514',
-      label: 'Claude 4 Opus',
-      provider: 'Anthropic',
-      maxTokenAllowed: 200000,
-      maxCompletionTokens: 32000,
-    },
-  ];
+  // Dynamically generated from supportedClaudeModels array
+  staticModels: ModelInfo[] = supportedClaudeModels.map((modelName) => ({
+    name: modelName,
+    label: modelNameToLabel(modelName),
+    provider: 'Anthropic',
+    maxTokenAllowed: 200000, // 200K input tokens - standard for Claude models
+    maxCompletionTokens: 128000, // 128K output tokens with extended output beta
+  }));
 
   async getDynamicModels(
     apiKeys?: Record<string, string>,
@@ -113,7 +122,7 @@ export default class AnthropicProvider extends BaseProvider {
 
   getModelInstance: (options: {
     model: string;
-    serverEnv: Env;
+    serverEnv: Record<string, string>;
     apiKeys?: Record<string, string>;
     providerSettings?: Record<string, IProviderSetting>;
   }) => LanguageModelV1 = (options) => {
